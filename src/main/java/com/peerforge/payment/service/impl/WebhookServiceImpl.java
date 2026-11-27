@@ -66,7 +66,7 @@ public class WebhookServiceImpl implements WebhookService {
 
                 case "payment.captured" -> handlePaymentCaptured(
                         payment,
-                        razorpayPaymentId
+                        paymentEntity
                 );
 
                 case "payment.failed" -> handlePaymentFailed(
@@ -112,12 +112,16 @@ public class WebhookServiceImpl implements WebhookService {
 
     private void handlePaymentCaptured(
             Payment payment,
-            String razorpayPaymentId
+            JsonNode paymentEntity
     ) {
 
         // Idempotency:
         // Razorpay may deliver the same webhook more than once.
-        if (payment.getStatus() != PaymentStatus.PENDING) {
+        String razorpayPaymentId = paymentEntity.path("id").asText();
+        if (payment.getStatus() != PaymentStatus.PENDING || razorpayPaymentId.isBlank()
+                || !"captured".equals(paymentEntity.path("status").asText())
+                || !"INR".equals(paymentEntity.path("currency").asText())
+                || paymentEntity.path("amount").asLong(-1) != payment.getAmount().movePointRight(2).longValueExact()) {
             return;
         }
 
@@ -128,11 +132,8 @@ public class WebhookServiceImpl implements WebhookService {
         }
 
         payment.setProviderPaymentId(razorpayPaymentId);
-        payment.setStatus(PaymentStatus.SUCCESS);
-
-        session.setStatus(SessionStatus.CONFIRMED);
-
         paymentRepository.save(payment);
+        paymentLifecycleService.completePayment(payment.getId());
     }
 
     private void handlePaymentFailed(

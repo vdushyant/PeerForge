@@ -115,6 +115,9 @@ public class SessionServiceImpl implements SessionService {
 
         List<Session> mentorSessions = sessionRepository.findByMentorId(mentor.getId());
         for (Session session : mentorSessions) {
+            if (session.getStatus() == SessionStatus.CANCELLED) {
+                continue;
+            }
             boolean noOverlap = session.getEndDateTime()
                             .compareTo(request.startDateTime()) <= 0 || request.endDateTime()
                             .compareTo(session.getStartDateTime()) <= 0;
@@ -129,6 +132,9 @@ public class SessionServiceImpl implements SessionService {
                                 client.getId());
 
         for (Session session : clientSessions) {
+            if (session.getStatus() == SessionStatus.CANCELLED) {
+                continue;
+            }
             boolean noOverlap = session.getEndDateTime()
                             .compareTo(request.startDateTime()) <= 0 || request.endDateTime()
                             .compareTo(session.getStartDateTime()) <= 0;

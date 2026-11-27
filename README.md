@@ -30,18 +30,19 @@ This repository contains the Spring Boot REST API. The React frontend is maintai
 - PostgreSQL
 - Git
 - Node.js and npm for the separate frontend
-- Docker to run the local Redis container
+- Docker for the local Redis container if you enable Redis caching
 
 ## Run the backend locally
 
 1. Create a PostgreSQL database named `peerforge` and a database user with access to it.
-2. Start the Spring Boot application from IntelliJ, or run:
+2. Set `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` in your IntelliJ run configuration or shell environment. Use a Base64-encoded JWT signing key and Razorpay test credentials for local development.
+3. Start the Spring Boot application from IntelliJ, or run:
 
    ```powershell
    .\mvnw.cmd spring-boot:run
    ```
 
-3. The API listens on `http://localhost:8080`. Flyway applies schema migrations on startup. OpenAPI documentation is available at `http://localhost:8080/swagger-ui/index.html`.
+4. The API listens on `http://localhost:8080`. Flyway applies schema migrations on startup. OpenAPI documentation is available at `http://localhost:8080/swagger-ui/index.html`.
 
 ## Run the frontend
 
@@ -49,11 +50,10 @@ In the frontend repository:
 
 ```powershell
 npm install
-$env:VITE_API_BASE_URL = "http://localhost:8080/api/v1"
 npm run dev
 ```
 
-Vite prints the local frontend URL. For a production build, set `VITE_API_BASE_URL` to the deployed API base URL and run `npm run build`; the built static files are written to `dist/`.
+Vite prints the local frontend URL and forwards `/api/v1` requests to the backend on port 8080. For a production build, set `VITE_API_BASE_URL` to the deployed API base URL including `/api/v1` and run `npm run build`. The built static files are written to `dist/`.
 
 ## API groups
 

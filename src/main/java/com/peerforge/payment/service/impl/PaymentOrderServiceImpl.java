@@ -28,6 +28,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -42,6 +43,9 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
 
     @Value("${peerforge.payments.client-fee-percent:0}")
     private BigDecimal clientFeePercent;
+
+    @Value("${razorpay.key-id}")
+    private String razorpayKeyId;
 
     @Override
     @Transactional
@@ -68,13 +72,18 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             throw new IllegalStateException("PeerForge client fee percentage must be between 0 and 100");
         }
 
-        var existingPayment =
-                paymentRepository.findBySessionId(sessionId);
+        boolean testCheckout = razorpayKeyId.startsWith("rzp_test_");
+        var existingPayment = paymentRepository.findForUpdateBySessionId(sessionId);
 
         if (existingPayment.isPresent()) {
             Payment payment = existingPayment.get();
 
-            if (payment.getStatus() == PaymentStatus.PENDING
+            if (testCheckout && payment.getStatus() == PaymentStatus.PENDING
+                    && payment.getProviderOrderId() != null) {
+                return toCheckoutResponse(payment, "INR");
+            }
+
+            if (!testCheckout && payment.getStatus() == PaymentStatus.PENDING
                     && payment.getProviderQrCodeId() != null
                     && payment.getProviderQrCodeExpiresAt() != null
                     && payment.getProviderQrCodeExpiresAt().isAfter(Instant.now())) {
@@ -140,6 +149,12 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         }
 
         Payment saved = paymentRepository.saveAndFlush(payment);
+        if (testCheckout) {
+            var order = paymentGateway.createOrder(amount, UUID.randomUUID().toString());
+            saved.setProviderOrderId(order.orderId());
+            return toCheckoutResponse(paymentRepository.save(saved), order.currency());
+        }
+
         GatewayQrCode qrCode = paymentGateway.createQrCode(
                 amount,
                 "session_" + sessionId,
@@ -155,7 +170,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     @Override
     @Transactional
     public PaymentResponse verifyPayment(
-            VerifyPaymentRequest request
+            VerifyPaymentRequest request, String email
     ) {
 
         Payment payment = paymentRepository
@@ -168,6 +183,13 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                         ));
 
 
+        if (!payment.getSession().getClient().getEmail().equals(email)) {
+            throw new AccessDeniedException("Only the booking client can verify payment");
+        }
+        if (payment.getStatus() == PaymentStatus.SUCCESS
+                && request.razorpayPaymentId().equals(payment.getProviderPaymentId())) {
+            return paymentMapper.toResponse(payment);
+        }
         if (payment.getStatus() != PaymentStatus.PENDING) {
             throw new InvalidPaymentStateException(
                     "Payment has already been processed"
@@ -176,11 +198,15 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         }
 
 
-        paymentGateway.verifyPayment(
+        boolean captured = paymentGateway.verifyPayment(
                 request.razorpayOrderId(),
                 request.razorpayPaymentId(),
-                request.razorpaySignature()
+                request.razorpaySignature(),
+                payment.getAmount()
         );
+        if (!captured) {
+            return paymentMapper.toResponse(payment);
+        }
 
 
         payment.setProviderPaymentId(
@@ -209,6 +235,14 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         Payment payment = paymentRepository.findBySessionId(sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found"));
         return paymentMapper.toResponse(payment);
+    }
+
+    private CreateOrderResponse toCheckoutResponse(Payment payment, String currency) {
+        return new CreateOrderResponse(
+                payment.getId(), payment.getSession().getId(), payment.getProviderOrderId(), razorpayKeyId,
+                payment.getAmount(), payment.getMentorAmount(), payment.getClientFee(), currency,
+                null, null, null
+        );
     }
 
     private CreateOrderResponse toQrResponse(Payment payment, String currency) {

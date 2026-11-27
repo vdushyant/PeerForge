@@ -1,6 +1,7 @@
 package com.peerforge.payment.gateway;
 
 import com.peerforge.common.exception.PaymentGatewayException;
+import com.peerforge.common.exception.InvalidPaymentStateException;
 import com.peerforge.payment.gateway.dto.GatewayOrder;
 import com.peerforge.payment.gateway.dto.GatewayQrCode;
 import com.razorpay.Order;
@@ -104,13 +105,14 @@ public class RazorpayGateway implements PaymentGateway {
     }
 
     @Override
-    public void verifyPayment(
+    public boolean verifyPayment(
 
             String orderId,
 
             String paymentId,
 
-            String signature
+            String signature,
+            BigDecimal expectedAmount
 
     ) {
 
@@ -133,10 +135,16 @@ public class RazorpayGateway implements PaymentGateway {
 
         try {
 
-            Utils.verifyPaymentSignature(
-                    attributes,
-                    keySecret
-            );
+            if (!Utils.verifyPaymentSignature(attributes, keySecret)) {
+                throw new InvalidPaymentStateException("Invalid Razorpay Checkout signature");
+            }
+            var payment = razorpayClient.payments.fetch(paymentId);
+            Object paidAmount = payment.get("amount");
+            if (!orderId.equals(payment.get("order_id")) || !"INR".equals(payment.get("currency"))
+                    || new BigDecimal(paidAmount.toString()).compareTo(expectedAmount.movePointRight(2)) != 0) {
+                throw new InvalidPaymentStateException("Razorpay payment does not match the booking order");
+            }
+            return "captured".equals(payment.get("status"));
 
         } catch (RazorpayException ex) {
 

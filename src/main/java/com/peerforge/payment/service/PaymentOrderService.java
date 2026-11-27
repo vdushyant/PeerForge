@@ -12,7 +12,7 @@ public interface PaymentOrderService {
     );
 
     PaymentResponse verifyPayment(
-            VerifyPaymentRequest request
+            VerifyPaymentRequest request, String email
     );
 
     PaymentResponse getSessionPaymentStatus(Long sessionId, String email);

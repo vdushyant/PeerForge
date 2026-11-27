@@ -2,6 +2,8 @@ package com.peerforge.payment.repository;
 
 import com.peerforge.payment.entity.Payment;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.stereotype.Repository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +17,10 @@ import java.util.Optional;
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findBySessionId(Long sessionId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Payment> findForUpdateBySessionId(Long sessionId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Payment> findByProviderOrderId(
             String providerOrderId
     );

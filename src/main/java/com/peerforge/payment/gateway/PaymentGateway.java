@@ -14,10 +14,11 @@ public interface PaymentGateway {
 
     GatewayQrCode createQrCode(BigDecimal amount, String receipt, Long paymentId, Long sessionId);
 
-    void verifyPayment(
+    boolean verifyPayment(
             String orderId,
             String paymentId,
-            String signature
+            String signature,
+            BigDecimal expectedAmount
     );
 
 }

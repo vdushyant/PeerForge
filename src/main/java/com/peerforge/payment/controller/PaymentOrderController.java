@@ -36,10 +36,11 @@ public class PaymentOrderController {
     public PaymentResponse verifyPayment(
             @Valid
             @RequestBody
-            VerifyPaymentRequest request
+            VerifyPaymentRequest request,
+            @AuthenticationPrincipal UserDetails userDetails
     ) {
         return paymentOrderService.verifyPayment(
-                request
+                request, userDetails.getUsername()
         );
     }
 
