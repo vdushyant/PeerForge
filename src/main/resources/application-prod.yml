@@ -2,7 +2,7 @@ spring:
   datasource:
     url: jdbc:postgresql://dushyant-database.cvoko2ykawy5.ap-south-1.rds.amazonaws.com:5432/peerforge
     username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    password: ${DB_PASSWORD:}
 
   jpa:
     hibernate:
